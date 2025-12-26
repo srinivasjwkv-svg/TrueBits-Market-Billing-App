@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>TrueBits VegBills – Ultra Premium Pro (GST)</title>
+
+<style>
+body{margin:0;font-family:Segoe UI;background:#eef2f3}
+header{background:#0d6efd;color:#fff;padding:16px;font-size:22px;text-align:center}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+nav button{padding:12px;border:none;border-radius:6px;background:#f1f5f9;font-weight:600;cursor:pointer}
+nav button:hover{background:#dbeafe}
+section{display:none;padding:15px}
+.card{background:#fff;padding:15px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.08);margin-bottom:12px}
+input,textarea,button,select{width:100%;padding:10px;margin:6px 0;font-size:15px}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{border:1px solid #ccc;padding:8px;text-align:center}
+.total{font-size:20px;font-weight:bold;color:#0d6efd}
+small{color:#555}
+</style>
+</head>
+
+<body>
+
+<!-- LOCK -->
+<div id="lock">
+<header>🔐 TrueBits VegBills – Activation</header>
+<section style="display:block">
+<div class="card">
+<input id="actKey" placeholder="Enter Activation Code">
+<button onclick="activate()">Activate Software</button>
+<p id="err" style="color:red"></p>
+</div>
+</section>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+
+<header>🥦 TrueBits VegBills – Ultra Premium Pro (GST)</header>
+
+<nav>
+<button onclick="show(0)">GST Bill</button>
+<button onclick="show(1)">Sales</button>
+<button onclick="show(2)">Customers</button>
+<button onclick="show(3)">Stock</button>
+<button onclick="show(4)">Expenses</button>
+<button onclick="show(5)">Profit</button>
+<button onclick="show(6)">Price List</button>
+<button onclick="show(7)">Weight Calc</button>
+<button onclick="show(8)">Reports</button>
+<button onclick="show(9)">Notes</button>
+</nav>
+
+<!-- 1 GST BILL -->
+<section>
+<div class="card">
+<h3>GST Invoice</h3>
+<input id="custName" placeholder="Customer Name">
+<input id="custGST" placeholder="Customer GST (optional)">
+<input id="item" placeholder="Item">
+<input id="qty" type="number" placeholder="Qty">
+<input id="rate" type="number" placeholder="Rate">
+<select id="gst">
+<option value="0">GST 0%</option>
+<option value="5">GST 5%</option>
+<option value="12">GST 12%</option>
+</select>
+<button onclick="addItem()">Add Item</button>
+<div id="billView"></div>
+<div class="total">Grand Total ₹ <span id="grand">0</span></div>
+<button onclick="print()">🖨️ Print Invoice</button>
+</div>
+</section>
+
+<!-- 2 SALES -->
+<section><div class="card"><h3>Daily Sales</h3><pre id="salesView"></pre></div></section>
+
+<!-- 3 CUSTOMER -->
+<section><div class="card"><h3>Customer Ledger</h3><input id="cName"><input id="cDue" type="number"><button onclick="saveDue()">Save</button><pre id="custView"></pre></div></section>
+
+<!-- 4 STOCK -->
+<section><div class="card"><h3>Stock Manager</h3><input id="sItem"><input id="sQty" type="number"><button onclick="saveStock()">Save</button><pre id="stockView"></pre></div></section>
+
+<!-- 5 EXPENSE -->
+<section><div class="card"><h3>Expenses</h3><input id="eName"><input id="eAmt" type="number"><button onclick="addExpense()">Add</button><pre id="expView"></pre></div></section>
+
+<!-- 6 PROFIT -->
+<section><div class="card"><h3>Profit & Loss</h3><div class="total" id="profitView"></div></div></section>
+
+<!-- 7 PRICE -->
+<section><div class="card"><h3>Price List</h3><input id="pItem"><input id="pRate" type="number"><button onclick="savePrice()">Save</button><pre id="priceView"></pre></div></section>
+
+<!-- 8 WEIGHT -->
+<section><div class="card"><h3>Weight Calculator</h3><input id="wKg" type="number"><input id="wRate" type="number"><button onclick="calcWeight()">Calculate</button><div class="total" id="wRes"></div></div></section>
+
+<!-- 9 REPORT -->
+<section><div class="card"><h3>Reports</h3><pre id="rep"></pre></div></section>
+
+<!-- 10 NOTES -->
+<section><div class="card"><h3>Notes</h3><textarea id="notes" rows="8"></textarea><button onclick="saveNotes()">Save</button></div></section>
+
+</div>
+
+<script>
+const KEY="7922691122691179";
+if(localStorage.activated==="yes") unlock();
+
+function activate(){
+ if(actKey.value===KEY){
+  localStorage.activated="yes";
+  unlock();
+ } else err.innerText="Invalid Activation Code";
+}
+function unlock(){lock.style.display="none";app.style.display="block";show(0)}
+function show(i){document.querySelectorAll("section").forEach((s,x)=>s.style.display=x===i?"block":"none")}
+
+/* DATA */
+let bills=JSON.parse(localStorage.bills||"[]");
+let sales=JSON.parse(localStorage.sales||"[]");
+let dues=JSON.parse(localStorage.dues||"{}");
+let stock=JSON.parse(localStorage.stock||"{}");
+let exp=JSON.parse(localStorage.exp||"[]");
+let price=JSON.parse(localStorage.price||"{}");
+
+function saveAll(){
+ localStorage.bills=JSON.stringify(bills);
+ localStorage.sales=JSON.stringify(sales);
+ localStorage.dues=JSON.stringify(dues);
+ localStorage.stock=JSON.stringify(stock);
+ localStorage.exp=JSON.stringify(exp);
+ localStorage.price=JSON.stringify(price);
+}
+
+/* BILL */
+function addItem(){
+ let q=+qty.value,r=+rate.value,g=+gst.value;
+ let amt=q*r, gstAmt=amt*g/100, total=amt+gstAmt;
+ bills.push({item:item.value,qty:q,rate:r,gst:g,total});
+ sales.push(total);
+ saveAll();
+ renderBill();
+}
+function renderBill(){
+ let html="<table><tr><th>Item</th><th>Qty</th><th>Rate</th><th>GST</th><th>Total</th></tr>";
+ let sum=0;
+ bills.forEach(b=>{sum+=b.total;html+=`<tr><td>${b.item}</td><td>${b.qty}</td><td>${b.rate}</td><td>${b.gst}%</td><td>${b.total}</td></tr>`});
+ html+="</table>";
+ billView.innerHTML=html;
+ grand.innerText=sum.toFixed(2);
+ salesView.innerText=sales.join("\n");
+ profitView.innerText="Profit ₹ "+(sales.reduce((a,b)=>a+b,0)-exp.reduce((a,b)=>a+b,0));
+}
+
+/* OTHER */
+function saveDue(){dues[cName.value]=cDue.value;saveAll();custView.innerText=JSON.stringify(dues,null,2)}
+function saveStock(){stock[sItem.value]=sQty.value;saveAll();stockView.innerText=JSON.stringify(stock,null,2)}
+function addExpense(){exp.push(+eAmt.value);saveAll();expView.innerText=exp.join("\n")}
+function savePrice(){price[pItem.value]=pRate.value;saveAll();priceView.innerText=JSON.stringify(price,null,2)}
+function calcWeight(){wRes.innerText="₹ "+(wKg.value*wRate.value)}
+function saveNotes(){localStorage.notes=notes.value;alert("Saved")}
+notes.value=localStorage.notes||"";
+rep.innerText="Total Sales ₹"+sales.reduce((a,b)=>a+b,0)+"\nExpenses ₹"+exp.reduce((a,b)=>a+b,0);
+</script>
+
+</body>
+</html>
